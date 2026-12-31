@@ -18,7 +18,7 @@
     UNREACHABLE: { msg: 'We could not reach the analysis service. Try again in a moment.', action: 'retry' }
   };
 
-  var S = { result: null, brief: null, checklist: [], questions: [], edited: false, analysing: false, controller: null, lastText: '', reminderOff: false, copiedOnce: false, lastError: null, retryTimer: null, rateSecs: 0 };
+  var S = { result: null, brief: null, checklist: [], questions: [], edited: false, analysing: false, controller: null, lastText: '', reminderOff: false, copiedOnce: false, typed: {}, lastError: null, retryTimer: null, rateSecs: 0 };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -112,7 +112,7 @@
       });
     }).then(function (data) {
       data.requirements.forEach(function (x) { x.originalStatus = x.status; });
-      S.result = data; S.edited = false; S.lastText = text;
+      S.result = data; S.edited = false; S.typed = {}; S.lastText = text;
       S.brief = JSON.parse(JSON.stringify(data.brief));
       S.checklist = data.checklist.map(function (c) { return Object.assign({}, c); });
       S.questions = data.questions.map(function (q) { return Object.assign({}, q); });
@@ -239,7 +239,7 @@
         if (req.status === 'Confirmed' && !req.evidence) {
           toast('No source phrase in the client\u2019s text. Confirm this with the client before sharing.');
         }
-        if (req.status !== prev) renderRequirements();
+        if (req.status !== prev) { syncBrief(req); renderRequirements(); renderBrief(); }
       });
       body.appendChild(el('div', { className: 'status-row' }, [
         el('span', { className: 'muted', text: 'Status:' }), sel,
@@ -267,15 +267,30 @@
     $('sumM').textContent = r.requirements.filter(function (x) { return x.status === 'Missing'; }).length + r.missingDecisions.length;
   }
 
+  // Keeps the draft brief in step with a status change, without overwriting what you typed.
+  function syncBrief(req) {
+    var confirmed = S.result.requirements.filter(function (x) { return x.status === 'Confirmed' && x.evidenceVerified; });
+    var key = req.category === 'deliverable' ? 'deliverables' : req.category === 'feature' ? 'features' : null;
+    if (key) {
+      var same = function (t) { return t.toLowerCase() === req.text.toLowerCase(); };
+      var keep = confirmed.some(function (x) { return x.category === req.category && same(x.text); });
+      var listed = S.brief[key].some(same);
+      if (!keep) S.brief[key] = S.brief[key].filter(function (t) { return !same(t); });
+      else if (!listed) S.brief[key].push(req.text);
+    }
+    if (!S.typed.objective) S.brief.objective = confirmed.length ? 'Work described in the request' : TBC;
+    if (!S.typed.pages) S.brief.pages = confirmed.some(function (x) { return /pages?/i.test(x.evidence || ''); }) ? ['Pages (see request)'] : [];
+  }
+
   function fieldRow(label, key, value, isList) {
     var shown = isList ? (value.length ? value.join(', ') : TBC) : value;
     var inp = el('input', { className: 'txt', value: shown, 'aria-label': label });
     if (shown === TBC) inp.classList.add('tbc');
     var orig = shown;
-    var mark = el('span', { className: 'edited hidden', text: 'Edited' });
+    var mark = el('span', { className: S.typed[key] ? 'edited' : 'edited hidden', text: 'Edited' });
     inp.addEventListener('focus', function () { orig = inp.value; });
     inp.addEventListener('input', function () {
-      S.edited = true; mark.classList.remove('hidden');
+      S.edited = true; S.typed[key] = true; mark.classList.remove('hidden');
       S.brief[key] = isList ? inp.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : inp.value;
     });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { inp.value = orig; inp.dispatchEvent(new Event('input')); inp.blur(); } });

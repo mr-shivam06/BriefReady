@@ -273,7 +273,6 @@ To include the second AI check, set `LLM_PROVIDER` and `LLM_API_KEY`, then run `
 
 ## Known limitations
 
-- **Editing a status does not update the draft brief.** An item you change from Confirmed to Unclear can still appear in the brief and copied text. Check the brief before sharing.
 - **Rules do not understand meaning.** They can confirm something wrongly (for example, after "Instead of a blog…") or downgrade a clear request.
 - **Rules preview knows a small set of words.** It will miss items such as a booking system or newsletter.
 - **AI can miss or misread details.** The second check reduces risk but does not remove it.
