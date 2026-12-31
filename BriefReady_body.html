@@ -24,7 +24,7 @@
     <div>
       <p class="kicker">For freelancers and small teams</p>
       <h1 id="hero-title">Turn a vague client request into a <em>clear brief</em>.</h1>
-      <p class="lead">Paste the message your client sent. BriefReady shows what they confirmed, what is unclear, and what they forgot to say, with their exact words beside every finding.</p>
+      <p class="lead">Paste the message your client sent. Using AI Analysis or a rules-based preview, BriefReady shows what they confirmed, what is unclear, and what they forgot to say, with their exact words beside every finding.</p>
       <div class="hero-actions">
         <a class="btn primary" href="#workspace">Analyse a request</a>
         <a class="btn" href="#how">See how it works</a>
@@ -70,6 +70,10 @@
           <label for="req" class="sr-only">Client request text</label>
           <textarea id="req" class="main" placeholder="Paste a client request to begin." aria-describedby="counter inputError"></textarea>
         </div>
+        <fieldset class="engine"><legend>Analysis engine</legend>
+          <label><input type="radio" name="engine" value="rules"> Rules Preview</label>
+          <label><input type="radio" name="engine" value="ai"> AI Analysis</label>
+        </fieldset>
         <div class="meta"><span id="aiBadge" class="ai-pill">Checking analysis mode&hellip;</span><span id="counter">0 / 5,000</span></div>
         <p class="muted" style="font-size:14px;margin:10px 8px 0">Not saved. Analysed for this request only.</p>
         <p id="inputError" class="err" role="alert"></p>
@@ -153,6 +157,7 @@
             <button class="btn small" type="button" data-copy="check">Copy checklist</button>
             <button class="btn small" type="button" data-copy="questions">Copy questions</button>
             <button class="btn primary small" type="button" data-copy="all">Copy everything</button>
+            <button class="btn small" type="button" id="pdfBtn">Download PDF</button>
           </div>
         </div>
       </div>
@@ -211,7 +216,7 @@
       <div class="card small feat"><div class="tile" aria-hidden="true">&#9745;</div><h3>Checklist</h3><p>Deliverables and open decisions become a list you can tick through with the client.</p></div>
       <div class="card small feat"><div class="tile" aria-hidden="true">&#10148;</div><h3>Client questions</h3><p>High, medium and low priority questions you can edit, remove, and copy into your reply.</p></div>
     </div>
-    <p class="muted" style="margin-top:24px;font-size:15px">Not in the first version: accounts, saved history, Word or PDF export, email or chat integrations, cost estimates, and approvals.</p>
+    <p class="muted" style="margin-top:24px;font-size:15px">Not in the first version: accounts, saved history, Word export, email or chat integrations, cost estimates, and approvals.</p>
   </div>
 </section>
 
@@ -226,9 +231,9 @@
     <ol class="pipe">
       <li>Check the input: text only, not empty, within the length limit.</li>
       <li>Apply the per-visitor rate limit.</li>
-      <li>Find deliverables, features and dates in the request.</li>
+      <li>Run the engine you chose: fixed rules, or the configured AI model followed by a second check.</li>
       <li>Find vague words such as &ldquo;modern&rdquo; and &ldquo;ASAP&rdquo; (whole words only).</li>
-      <li>Find missing decisions: deadline, payment provider, content owner, acceptance criteria.</li>
+      <li>List missing decisions, such as deadline or content owner.</li>
       <li>Check each quote appears in the original text. Failed quotes are shown as Unclear.</li>
       <li>Build the brief from Confirmed items only. Empty fields read &ldquo;To be confirmed&rdquo;.</li>
       <li>Build the checklist and the questions, sorted by priority.</li>
@@ -242,7 +247,7 @@
           <thead><tr><th>Method and path</th><th>Purpose</th></tr></thead>
           <tbody>
             <tr><td><code>GET /api/health</code></td><td>Confirms the server is running.</td></tr>
-            <tr><td><code>POST /api/analyze</code></td><td>Body: <code>{"requestText": "..."}</code>. Returns requirements, vague terms, missing decisions, brief, checklist and questions.</td></tr>
+            <tr><td><code>POST /api/analyze</code></td><td>Body: <code>{"requestText": "...", "engine": "rules" | "ai"}</code>. Returns requirements, vague terms, missing decisions, brief, checklist and questions.</td></tr>
           </tbody>
         </table>
       </div>
@@ -254,7 +259,7 @@
             <tr><td>Maximum request length</td><td>5,000 characters</td></tr>
             <tr><td>Requests per visitor</td><td>10 per minute</td></tr>
             <tr><td>Stored</td><td>Nothing</td></tr>
-            <tr><td>Analysis provider</td><td>Rules preview (no AI yet)</td></tr>
+            <tr><td>Analysis provider</td><td>Rules Preview or AI Analysis (when configured)</td></tr>
           </tbody>
         </table>
       </div>
@@ -297,7 +302,7 @@
       <h2 class="title" id="priv-title" style="font-size:36px">Your text <em>stays yours</em>.</h2>
       <ul style="color:var(--ink-600);padding-left:20px;margin:18px 0 0;display:grid;gap:10px">
         <li>The server analyses your text for one request. Nothing is saved, and the request text is never written to the server log.</li>
-        <li>When a full AI analysis is connected, your text will be sent to an external AI service. We will tell you before you analyse.</li>
+        <li>Rules Preview calls no AI service. AI Analysis sends your text to the configured external AI provider.</li>
         <li>Do not paste information you are not allowed to share.</li>
         <li>BriefReady drafts and asks. It does not decide what the client wants. You review everything before you share it.</li>
       </ul>
@@ -313,7 +318,7 @@
       <h2 class="title" id="faq-title">Honest <em>answers</em>.</h2>
     </div>
     <div class="faq">
-      <details><summary>Is the AI analysis working yet?</summary><p>Not yet. The current analysis uses visible rules, and the page labels its results as a preview. The AI provider has not been chosen. Connecting it is the next build step.</p></details>
+      <details><summary>What is the difference between the two engines?</summary><p>Rules Preview is fast, uses fixed rules and calls no AI. AI Analysis uses the configured AI model to extract and classify requirements, then checks quotes against your text. Review both.</p></details>
       <details><summary>Does BriefReady store my client&rsquo;s text?</summary><p>No. The server processes the text for one analysis and does not save it. A page refresh clears everything you have typed and all results.</p></details>
       <details><summary>Does it decide what the client wants?</summary><p>No. It separates what the client said from what is unclear or missing. You review and edit everything before you share it.</p></details>
       <details><summary>Has any user testing been done?</summary><p>No. The research so far is secondary: published surveys and studies. User testing will be reported only after the sessions take place.</p></details>
@@ -326,7 +331,7 @@
 <footer>
   <div class="wrap">
     <div>
-      <p>&copy; 2026 BriefReady. Round 1 build. Rules-preview analysis, AI provider not yet connected.</p>
+      <p>&copy; 2026 BriefReady. Client requirements into clear, editable project briefs, using AI Analysis or fixed rules.</p>
     </div>
     <nav aria-label="Footer">
       <a href="#how">How it works</a><a href="#developers">Under the hood</a><a href="#privacy">Privacy</a><a href="#" data-open="about">About</a>

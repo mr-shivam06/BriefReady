@@ -59,7 +59,12 @@ const CONFIG = {
   TRUST_PROXY: process.env.TRUST_PROXY === '1',
 };
 const ALLOWED_PROVIDERS = ['rules-preview', 'anthropic','groq'];
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
+const aiConfigured = () => ['anthropic', 'groq'].includes(CONFIG.LLM_PROVIDER) && !!CONFIG.LLM_API_KEY;
+// The only values a browser may send. Never a provider, model or URL.
+const ENGINES = ['rules', 'ai'];
+// Files the page may load for PDF export. Fixed list, so no path traversal.
+const ASSETS = { '/vendor/jspdf.umd.min.js': 'text/javascript; charset=utf-8', '/vendor/DejaVuSans.ttf': 'font/ttf' };
 
 function validateConfig() {
   const errors = [];
@@ -91,12 +96,14 @@ const MESSAGES = {
   INVALID_AI_OUTPUT: 'We could not produce a reliable analysis for this request. Try again or shorten the request.',
   INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
   NOT_FOUND: 'That page does not exist.',
+  INVALID_ENGINE: 'Choose Rules Preview or AI Analysis.',
+  AI_UNAVAILABLE: 'AI Analysis is not set up on this server. Choose Rules Preview.',
   METHOD_NOT_ALLOWED: 'That request method is not allowed here.',
 };
 const STATUS_FOR = {
   EMPTY_INPUT: 400, INVALID_JSON: 400, INPUT_TOO_LONG: 413, RATE_LIMITED: 429,
   PROVIDER_ERROR: 502, PROVIDER_TIMEOUT: 504, INVALID_AI_OUTPUT: 502,
-  INTERNAL_ERROR: 500, NOT_FOUND: 404, METHOD_NOT_ALLOWED: 405,
+  INTERNAL_ERROR: 500, INVALID_ENGINE: 400, AI_UNAVAILABLE: 503, NOT_FOUND: 404, METHOD_NOT_ALLOWED: 405,
 };
 const RETRYABLE = { RATE_LIMITED: true, PROVIDER_ERROR: true, PROVIDER_TIMEOUT: true, INVALID_AI_OUTPUT: true, INTERNAL_ERROR: true };
 
@@ -610,8 +617,8 @@ function buildResponse(original, raw, engine, check) {
   };
 }
 
-function engineName() {
-  return CONFIG.LLM_PROVIDER === 'rules-preview'
+function engineName(engine) {
+  return engine === 'rules'
     ? 'rules-preview'
     : 'ai:' + CONFIG.LLM_MODEL;
 }
@@ -631,17 +638,19 @@ function validResponse(r) {
   return Array.isArray(r.checklist) && Array.isArray(r.warnings) && !!r.brief;
 }
 
-async function analyse(text) {
-  if (CONFIG.LLM_PROVIDER === 'rules-preview') {
-    return buildResponse(text, rulesProvider(text), engineName());
+// Without an engine, the LLM_PROVIDER setting decides, as before.
+async function analyse(text, engine = CONFIG.LLM_PROVIDER === 'rules-preview' ? 'rules' : 'ai') {
+  if (engine === 'rules') {
+    return buildResponse(text, rulesProvider(text), engineName(engine));
   }
+  if (!aiConfigured()) throw coded('AI_UNAVAILABLE');
 
   const raw = await aiProvider(text);
 
   return buildResponse(
     text,
     raw,
-    engineName(),
+    engineName(engine),
     await verifyRequirements(text, raw.requirements)
   );
 }
@@ -685,16 +694,18 @@ async function handleAnalyze(req, res, ip) {
   let body;
   try { body = JSON.parse(raw); } catch (e) { return sendError(res, 'INVALID_JSON'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return sendError(res, 'INVALID_JSON');
-  if (Object.keys(body).some(k => k !== 'requestText')) return sendError(res, 'INVALID_JSON');
+  if (Object.keys(body).some(k => k !== 'requestText' && k !== 'engine')) return sendError(res, 'INVALID_JSON');
 
   const text = typeof body.requestText === 'string' ? body.requestText.trim() : '';
   if (!text) return sendError(res, 'EMPTY_INPUT');
   if (text.length > CONFIG.MAX_INPUT_CHARS) return sendError(res, 'INPUT_TOO_LONG');
 
+  if (body.engine !== undefined && !ENGINES.includes(body.engine)) return sendError(res, 'INVALID_ENGINE');
+
   const started = Date.now();
   let result;
   try {
-    result = await analyse(text);
+    result = await analyse(text, body.engine);
     if (!validResponse(result)) throw new Error('response_validation_failed');
   } catch (e) {
     // Log the event only. Never log the request text, the model output or the key.
@@ -745,6 +756,13 @@ const route = async (req, res) => {
   if (url.pathname.startsWith('/api/')) return sendError(res, 'NOT_FOUND');
   if (req.method !== 'GET') return sendError(res, 'METHOD_NOT_ALLOWED');
   if (url.pathname === '/' || url.pathname === '/index.html') return serveWebsite(res);
+  if (Object.prototype.hasOwnProperty.call(ASSETS, url.pathname)) {
+    return fs.readFile(path.join(__dirname, url.pathname), (err, data) => {
+      if (err) return sendError(res, 'NOT_FOUND');
+      res.writeHead(200, Object.assign({ 'Content-Type': ASSETS[url.pathname], 'Content-Length': data.length, 'Cache-Control': 'public, max-age=86400' }, SECURITY_HEADERS));
+      res.end(data);
+    });
+  }
   return sendError(res, 'NOT_FOUND');
 };
 // One bad request must never stop the process.

@@ -13,16 +13,16 @@
   fetch('/api/health').then(function (r) { return r.json(); }).then(function (h) { aiOn = !!h.ai; }).catch(function () {});
 
   var TOPICS = [
-    { keys: ['start', 'begin', 'how', 'use', 'work', 'step'], a: 'Paste the client message into Step 1, or click Load example. Then press Analyse request. Results appear in Step 2.' },
+    { keys: ['start', 'begin', 'how', 'use', 'work', 'step'], a: 'Paste the client message into Step 1, or click Load example. Choose Rules Preview or AI Analysis, then press the Analyse button. Results appear in Step 2.' },
     { keys: ['confirmed', 'confirm'], a: 'Confirmed means the client said it clearly. The client\u2019s exact words are shown under each item.' },
     { keys: ['unclear', 'vague'], a: 'Unclear means the client mentioned it, but the wording is vague, such as "modern" or "ASAP". Check it before you quote.' },
     { keys: ['missing', 'decision', 'forgot'], a: 'Missing means the client did not say it at all, such as a deadline or a payment provider. Ask them before you start.' },
     { keys: ['brief', 'draft'], a: 'The draft brief uses only confirmed items. Anything unknown says "To be confirmed". You can edit every field.' },
     { keys: ['checklist', 'check list'], a: 'The checklist lists the decisions to settle with the client. Tick items off as you go, and add your own.' },
     { keys: ['question', 'ask', 'send'], a: 'Questions to send are sorted by priority. Edit them, change the priority, or add your own, then copy them.' },
-    { keys: ['copy', 'clipboard'], a: 'Use Copy brief, Copy checklist, Copy questions, or Copy everything. A short reminder appears before your first copy.' },
-    { keys: ['privacy', 'save', 'store', 'safe', 'data'], a: 'Requests are not saved. Refreshing the page clears everything. In AI mode, the text is sent to the AI provider to be analysed.' },
-    { keys: ['ai', 'model', 'artificial'], a: aiOn ? 'AI analysis is on. The server sends your text to the AI model, then checks every quote against your original text.' : 'AI analysis is off, so results come from simple rules. Set an AI key on the server to turn it on.' },
+    { keys: ['copy', 'clipboard', 'pdf', 'download'], a: 'Use Copy brief, Copy checklist, Copy questions, or Copy everything. A short reminder appears before your first copy. Download PDF saves your edited results.' },
+    { keys: ['privacy', 'save', 'store', 'safe', 'data'], a: 'Requests are not saved. Refreshing the page clears everything. With AI Analysis, the text is sent to the AI provider to be analysed.' },
+    { keys: ['ai', 'model', 'artificial'], a: aiOn ? 'AI Analysis is available. It sends your text to the AI model and checks the quotes. Rules Preview calls no AI.' : 'AI Analysis is not available on this server. Rules Preview still works.' },
     { keys: ['error', 'wrong', 'fail', 'problem'], a: 'If something fails, your text stays on the page. Click Retry, or Edit input. If the problem continues, check that the server is running.' },
     { keys: ['example', 'sample', 'demo'], a: 'Load example fills the box with a sample client request, so you can see how the results look.' }
   ];
