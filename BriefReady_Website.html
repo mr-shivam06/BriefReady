@@ -265,6 +265,10 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
 .ws>*,.input-col>*,.grid2>*{min-width:0}
 @media (max-width:560px){table{display:block;overflow-x:auto}}
 @media (max-width:380px){header.top .wrap{gap:8px;padding:0 12px}header.top .brand{font-size:20px;padding:8px 14px}.header-actions{gap:6px}.header-actions .btn{padding-left:12px;padding-right:12px}}
+.engine{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 18px}
+.engine legend{font-weight:600;margin-bottom:6px}
+.engine label{cursor:pointer}
+.engine input:disabled+*,.engine label.off{opacity:.5;cursor:not-allowed}
 
 </style>
 </head>
@@ -295,7 +299,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
     <div>
       <p class="kicker">For freelancers and small teams</p>
       <h1 id="hero-title">Turn a vague client request into a <em>clear brief</em>.</h1>
-      <p class="lead">Paste the message your client sent. BriefReady shows what they confirmed, what is unclear, and what they forgot to say, with their exact words beside every finding.</p>
+      <p class="lead">Paste the message your client sent. Using AI Analysis or a rules-based preview, BriefReady shows what they confirmed, what is unclear, and what they forgot to say, with their exact words beside every finding.</p>
       <div class="hero-actions">
         <a class="btn primary" href="#workspace">Analyse a request</a>
         <a class="btn" href="#how">See how it works</a>
@@ -341,6 +345,10 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
           <label for="req" class="sr-only">Client request text</label>
           <textarea id="req" class="main" placeholder="Paste a client request to begin." aria-describedby="counter inputError"></textarea>
         </div>
+        <fieldset class="engine"><legend>Analysis engine</legend>
+          <label><input type="radio" name="engine" value="rules"> Rules Preview</label>
+          <label><input type="radio" name="engine" value="ai"> AI Analysis</label>
+        </fieldset>
         <div class="meta"><span id="aiBadge" class="ai-pill">Checking analysis mode&hellip;</span><span id="counter">0 / 5,000</span></div>
         <p class="muted" style="font-size:14px;margin:10px 8px 0">Not saved. Analysed for this request only.</p>
         <p id="inputError" class="err" role="alert"></p>
@@ -424,6 +432,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
             <button class="btn small" type="button" data-copy="check">Copy checklist</button>
             <button class="btn small" type="button" data-copy="questions">Copy questions</button>
             <button class="btn primary small" type="button" data-copy="all">Copy everything</button>
+            <button class="btn small" type="button" id="pdfBtn">Download PDF</button>
           </div>
         </div>
       </div>
@@ -482,7 +491,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
       <div class="card small feat"><div class="tile" aria-hidden="true">&#9745;</div><h3>Checklist</h3><p>Deliverables and open decisions become a list you can tick through with the client.</p></div>
       <div class="card small feat"><div class="tile" aria-hidden="true">&#10148;</div><h3>Client questions</h3><p>High, medium and low priority questions you can edit, remove, and copy into your reply.</p></div>
     </div>
-    <p class="muted" style="margin-top:24px;font-size:15px">Not in the first version: accounts, saved history, Word or PDF export, email or chat integrations, cost estimates, and approvals.</p>
+    <p class="muted" style="margin-top:24px;font-size:15px">Not in the first version: accounts, saved history, Word export, email or chat integrations, cost estimates, and approvals.</p>
   </div>
 </section>
 
@@ -497,9 +506,9 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
     <ol class="pipe">
       <li>Check the input: text only, not empty, within the length limit.</li>
       <li>Apply the per-visitor rate limit.</li>
-      <li>Find deliverables, features and dates in the request.</li>
+      <li>Run the engine you chose: fixed rules, or the configured AI model followed by a second check.</li>
       <li>Find vague words such as &ldquo;modern&rdquo; and &ldquo;ASAP&rdquo; (whole words only).</li>
-      <li>Find missing decisions: deadline, payment provider, content owner, acceptance criteria.</li>
+      <li>List missing decisions, such as deadline or content owner.</li>
       <li>Check each quote appears in the original text. Failed quotes are shown as Unclear.</li>
       <li>Build the brief from Confirmed items only. Empty fields read &ldquo;To be confirmed&rdquo;.</li>
       <li>Build the checklist and the questions, sorted by priority.</li>
@@ -513,7 +522,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
           <thead><tr><th>Method and path</th><th>Purpose</th></tr></thead>
           <tbody>
             <tr><td><code>GET /api/health</code></td><td>Confirms the server is running.</td></tr>
-            <tr><td><code>POST /api/analyze</code></td><td>Body: <code>{"requestText": "..."}</code>. Returns requirements, vague terms, missing decisions, brief, checklist and questions.</td></tr>
+            <tr><td><code>POST /api/analyze</code></td><td>Body: <code>{"requestText": "...", "engine": "rules" | "ai"}</code>. Returns requirements, vague terms, missing decisions, brief, checklist and questions.</td></tr>
           </tbody>
         </table>
       </div>
@@ -525,7 +534,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
             <tr><td>Maximum request length</td><td>5,000 characters</td></tr>
             <tr><td>Requests per visitor</td><td>10 per minute</td></tr>
             <tr><td>Stored</td><td>Nothing</td></tr>
-            <tr><td>Analysis provider</td><td>Rules preview (no AI yet)</td></tr>
+            <tr><td>Analysis provider</td><td>Rules Preview or AI Analysis (when configured)</td></tr>
           </tbody>
         </table>
       </div>
@@ -568,7 +577,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
       <h2 class="title" id="priv-title" style="font-size:36px">Your text <em>stays yours</em>.</h2>
       <ul style="color:var(--ink-600);padding-left:20px;margin:18px 0 0;display:grid;gap:10px">
         <li>The server analyses your text for one request. Nothing is saved, and the request text is never written to the server log.</li>
-        <li>When a full AI analysis is connected, your text will be sent to an external AI service. We will tell you before you analyse.</li>
+        <li>Rules Preview calls no AI service. AI Analysis sends your text to the configured external AI provider.</li>
         <li>Do not paste information you are not allowed to share.</li>
         <li>BriefReady drafts and asks. It does not decide what the client wants. You review everything before you share it.</li>
       </ul>
@@ -584,7 +593,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
       <h2 class="title" id="faq-title">Honest <em>answers</em>.</h2>
     </div>
     <div class="faq">
-      <details><summary>Is the AI analysis working yet?</summary><p>Not yet. The current analysis uses visible rules, and the page labels its results as a preview. The AI provider has not been chosen. Connecting it is the next build step.</p></details>
+      <details><summary>What is the difference between the two engines?</summary><p>Rules Preview is fast, uses fixed rules and calls no AI. AI Analysis uses the configured AI model to extract and classify requirements, then checks quotes against your text. Review both.</p></details>
       <details><summary>Does BriefReady store my client&rsquo;s text?</summary><p>No. The server processes the text for one analysis and does not save it. A page refresh clears everything you have typed and all results.</p></details>
       <details><summary>Does it decide what the client wants?</summary><p>No. It separates what the client said from what is unclear or missing. You review and edit everything before you share it.</p></details>
       <details><summary>Has any user testing been done?</summary><p>No. The research so far is secondary: published surveys and studies. User testing will be reported only after the sessions take place.</p></details>
@@ -597,7 +606,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
 <footer>
   <div class="wrap">
     <div>
-      <p>&copy; 2026 BriefReady. Round 1 build. Rules-preview analysis, AI provider not yet connected.</p>
+      <p>&copy; 2026 BriefReady. Client requirements into clear, editable project briefs, using AI Analysis or fixed rules.</p>
     </div>
     <nav aria-label="Footer">
       <a href="#how">How it works</a><a href="#developers">Under the hood</a><a href="#privacy">Privacy</a><a href="#" data-open="about">About</a>
@@ -668,6 +677,8 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
     PROVIDER_ERROR: { msg: 'The analysis service had a problem. Your text is still here.', action: 'retry' },
     PROVIDER_TIMEOUT: { msg: 'The analysis is taking too long. Please try again.', action: 'retry' },
     INVALID_AI_OUTPUT: { msg: 'We could not produce a reliable analysis for this request. Try again or shorten the request.', action: 'retry' },
+    INVALID_ENGINE: { msg: 'Choose Rules Preview or AI Analysis.', action: 'edit' },
+    AI_UNAVAILABLE: { msg: 'AI Analysis is not set up on this server. Your text is still here. Choose Rules Preview.', action: 'edit' },
     INTERNAL_ERROR: { msg: 'Something went wrong on our side. Please try again. Your text is still here.', action: 'retry' },
     OFFLINE: { msg: 'You appear to be offline. Check your connection and try again.', action: 'retry' },
     UNREACHABLE: { msg: 'We could not reach the analysis service. Try again in a moment.', action: 'retry' }
@@ -728,13 +739,22 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
 
   // ---------- AI status (from /api/health) ----------
   S.ai = false; S.model = null;
+  function setEngine(v) {
+    S.engine = v; S.ai = v === 'ai';
+    $('analyseBtn').textContent = S.ai ? 'Analyse with AI' : 'Analyse with rules';
+    $('aiBadge').textContent = S.ai ? 'Uses the configured AI model and checks its quotes.' : 'Fast fixed rules. No AI call.';
+    $('aiBadge').className = 'ai-pill ' + (S.ai ? 'ai-on' : 'ai-off');
+  }
   function setAiBadge(h) {
     var b = $('aiBadge');
     if (!h) { b.textContent = 'Analysis service unavailable'; b.className = 'ai-pill ai-off'; return; }
-    S.ai = !!h.ai; S.model = h.model || null;
-    $('analyseBtn').textContent = S.ai ? 'Analyse with AI' : 'Analyse request';
-    if (S.ai) { b.textContent = 'AI analysis on \u00B7 ' + S.model; b.className = 'ai-pill ai-on'; }
-    else { b.textContent = 'Rules preview \u00B7 AI off'; b.className = 'ai-pill ai-off'; }
+    var ai = document.querySelector('[name=engine][value=ai]');
+    ai.disabled = !h.ai; ai.parentNode.classList.toggle('off', !h.ai);
+    if (!h.ai) ai.parentNode.title = 'Not set up on this server';
+    var v = h.ai ? 'ai' : 'rules';
+    if (S.engine) v = S.engine === 'ai' && !h.ai ? 'rules' : S.engine;
+    document.querySelector('[name=engine][value=' + v + ']').checked = true;
+    setEngine(v);
   }
   function setProgressText(t) { $('progressText').textContent = t; }
 
@@ -748,14 +768,14 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
     S.analysing = true; setErr(''); refresh();
     buddy('think', 'Reading every sentence. This takes a moment.');
     $('emptyState').classList.add('hidden'); $('errorState').classList.add('hidden');
-    showProgress(true); setProgressText(S.ai ? 'Analysing with AI. This can take up to 30 seconds.' : 'Analysing your request\u2026');
+    showProgress(true); setProgressText(S.ai ? 'Analysing with AI. This can take up to a minute.' : 'Analysing your request\u2026');
     S.controller = new AbortController();
-    var t10 = setTimeout(function () { setProgressText('Still working. This can take up to 30 seconds.'); }, 10000);
+    var t10 = setTimeout(function () { setProgressText('Still working.'); }, 10000);
     var t30 = setTimeout(function () { setProgressText('This is taking longer than usual. You can cancel and try again.'); }, 30000);
 
     fetch('/api/analyze', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestText: text }), signal: S.controller.signal
+      body: JSON.stringify({ requestText: text, engine: S.engine }), signal: S.controller.signal
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (data) {
         if (!r.ok) {
@@ -767,7 +787,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
       });
     }).then(function (data) {
       data.requirements.forEach(function (x) { x.originalStatus = x.status; });
-      S.result = data; S.edited = false; S.typed = {}; S.lastText = text;
+      S.result = data; S.at = new Date(); S.edited = false; S.typed = {}; S.lastText = text;
       S.brief = JSON.parse(JSON.stringify(data.brief));
       S.checklist = data.checklist.map(function (c) { return Object.assign({}, c); });
       S.questions = data.questions.map(function (q) { return Object.assign({}, q); });
@@ -1007,6 +1027,67 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
     $('n-ques').textContent = S.questions.length;
   }
 
+  // ---------- PDF export (uses the edited state, not the first API reply) ----------
+  var pdfLib = null;
+  function loadPdfLib() {
+    if (!pdfLib) pdfLib = Promise.all([
+      new Promise(function (ok, no) { var s = el('script', { src: '/vendor/jspdf.umd.min.js' }); s.onload = ok; s.onerror = no; document.head.appendChild(s); }),
+      fetch('/vendor/DejaVuSans.ttf').then(function (r) { if (!r.ok) throw new Error('font'); return r.blob(); }).then(function (b) {
+        return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { ok(f.result.split(',')[1]); }; f.readAsDataURL(b); });
+      })
+    ]).catch(function (e) { pdfLib = null; throw e; });
+    return pdfLib;
+  }
+  function buildPdf(font) {
+    var d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), y = 20, r = S.result, b = S.brief;
+    d.addFileToVFS('f.ttf', font); d.addFont('f.ttf', 'f', 'normal'); d.setFont('f');
+    function text(t, size, indent) {
+      d.setFontSize(size || 10);
+      d.splitTextToSize(String(t), 174 - (indent || 0)).forEach(function (line) {
+        if (y > 278) { d.addPage(); y = 20; }
+        d.text(line, 18 + (indent || 0), y); y += (size || 10) * 0.5;
+      });
+      y += 1;
+    }
+    function head(t) { if (y > 258) { d.addPage(); y = 20; } y += 4; text(t, 13); d.setDrawColor(170); d.line(18, y - 3, 192, y - 3); y += 3; }
+    function list(items) { if (!items.length) text('None.'); items.forEach(function (i) { text('• ' + i, 10, 2); }); }
+    function of(s) { return r.requirements.filter(function (x) { return x.status === s; }); }
+    var ai = r.engine.indexOf('ai:') === 0;
+    text('BriefReady: Project brief report', 18);
+    text('Analysed: ' + S.at.toLocaleString());
+    text('Engine: ' + (ai ? 'AI Analysis (' + r.engine.slice(3) + ')' : 'Rules Preview (no AI)'));
+    head('Original client request'); text(r.original);
+    head('Executive summary');
+    text('Objective: ' + b.objective + '. Deadline: ' + b.deadline + '. Confirmed: ' + of('Confirmed').length + ', unclear: ' + of('Unclear').length + ', missing: ' + (of('Missing').length + r.missingDecisions.length) + '.');
+    ['Confirmed', 'Unclear', 'Missing'].forEach(function (s) {
+      head(s + ' requirements');
+      var items = of(s).map(function (x) {
+        return x.text + (x.status !== x.originalStatus ? ' (changed by you from ' + x.originalStatus + ')' : '') +
+          (x.evidence ? '\nClient quote' + (x.evidenceVerified ? '' : ' (not matched)') + ': “' + x.evidence + '”' : '') +
+          (x.uncertainty && x.status !== 'Confirmed' ? '\nNote: ' + x.uncertainty : '');
+      });
+      if (s === 'Missing') r.missingDecisions.forEach(function (m) { items.push(m.topic + ' [' + m.priority + ']: ' + m.whyItMatters); });
+      list(items);
+    });
+    head('Project brief'); text(briefText());
+    head('Task checklist'); list(S.checklist.map(function (c) { return (c.done ? '[x] ' : '[ ] ') + c.item; }));
+    head('Client questions');
+    var order = { high: 0, medium: 1, low: 2 };
+    list(S.questions.slice().sort(function (p, q) { return order[p.priority] - order[q.priority]; }).map(function (q) { return '[' + q.priority + '] ' + q.question; }));
+    head('Warnings'); list((r.warnings || []).concat('Draft. Check every item against the original request.'));
+    var n = d.getNumberOfPages();
+    for (var i = 1; i <= n; i++) { d.setPage(i); d.setFontSize(8); d.text('BriefReady · Page ' + i + ' of ' + n, 192, 290, { align: 'right' }); }
+    return d;
+  }
+  function downloadPdf() {
+    if (!S.result) return;
+    var btn = $('pdfBtn'); btn.disabled = true; btn.textContent = 'Preparing PDF…';
+    loadPdfLib().then(function (a) {
+      buildPdf(a[1]).save('BriefReady-report.pdf'); toast('PDF downloaded');
+    }).catch(function () { toast('Could not create the PDF. Try again.'); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Download PDF'; });
+  }
+
   // ---------- Copy (App Flow section 9.2 and 9.3) ----------
   function briefText() {
     var b = S.brief;
@@ -1108,6 +1189,8 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
   });
   $('reminder').addEventListener('close', function () { pendingCopy = null; });
 
+  document.querySelectorAll('[name=engine]').forEach(function (i) { i.addEventListener('change', function () { setEngine(i.value); }); });
+  $('pdfBtn').addEventListener('click', downloadPdf);
   refresh();
   fetch('/api/health').then(function (r) { return r.json(); }).then(setAiBadge).catch(function () { setAiBadge(null); });
   buddy('idle', 'Paste a request and I will read it with you.');
@@ -1400,16 +1483,16 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
   fetch('/api/health').then(function (r) { return r.json(); }).then(function (h) { aiOn = !!h.ai; }).catch(function () {});
 
   var TOPICS = [
-    { keys: ['start', 'begin', 'how', 'use', 'work', 'step'], a: 'Paste the client message into Step 1, or click Load example. Then press Analyse request. Results appear in Step 2.' },
+    { keys: ['start', 'begin', 'how', 'use', 'work', 'step'], a: 'Paste the client message into Step 1, or click Load example. Choose Rules Preview or AI Analysis, then press the Analyse button. Results appear in Step 2.' },
     { keys: ['confirmed', 'confirm'], a: 'Confirmed means the client said it clearly. The client\u2019s exact words are shown under each item.' },
     { keys: ['unclear', 'vague'], a: 'Unclear means the client mentioned it, but the wording is vague, such as "modern" or "ASAP". Check it before you quote.' },
     { keys: ['missing', 'decision', 'forgot'], a: 'Missing means the client did not say it at all, such as a deadline or a payment provider. Ask them before you start.' },
     { keys: ['brief', 'draft'], a: 'The draft brief uses only confirmed items. Anything unknown says "To be confirmed". You can edit every field.' },
     { keys: ['checklist', 'check list'], a: 'The checklist lists the decisions to settle with the client. Tick items off as you go, and add your own.' },
     { keys: ['question', 'ask', 'send'], a: 'Questions to send are sorted by priority. Edit them, change the priority, or add your own, then copy them.' },
-    { keys: ['copy', 'clipboard'], a: 'Use Copy brief, Copy checklist, Copy questions, or Copy everything. A short reminder appears before your first copy.' },
-    { keys: ['privacy', 'save', 'store', 'safe', 'data'], a: 'Requests are not saved. Refreshing the page clears everything. In AI mode, the text is sent to the AI provider to be analysed.' },
-    { keys: ['ai', 'model', 'artificial'], a: aiOn ? 'AI analysis is on. The server sends your text to the AI model, then checks every quote against your original text.' : 'AI analysis is off, so results come from simple rules. Set an AI key on the server to turn it on.' },
+    { keys: ['copy', 'clipboard', 'pdf', 'download'], a: 'Use Copy brief, Copy checklist, Copy questions, or Copy everything. A short reminder appears before your first copy. Download PDF saves your edited results.' },
+    { keys: ['privacy', 'save', 'store', 'safe', 'data'], a: 'Requests are not saved. Refreshing the page clears everything. With AI Analysis, the text is sent to the AI provider to be analysed.' },
+    { keys: ['ai', 'model', 'artificial'], a: aiOn ? 'AI Analysis is available. It sends your text to the AI model and checks the quotes. Rules Preview calls no AI.' : 'AI Analysis is not available on this server. Rules Preview still works.' },
     { keys: ['error', 'wrong', 'fail', 'problem'], a: 'If something fails, your text stays on the page. Click Retry, or Edit input. If the problem continues, check that the server is running.' },
     { keys: ['example', 'sample', 'demo'], a: 'Load example fills the box with a sample client request, so you can see how the results look.' }
   ];

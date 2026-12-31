@@ -255,3 +255,7 @@ input.txt.tbc{color:var(--ink-600);font-style:italic}
 .ws>*,.input-col>*,.grid2>*{min-width:0}
 @media (max-width:560px){table{display:block;overflow-x:auto}}
 @media (max-width:380px){header.top .wrap{gap:8px;padding:0 12px}header.top .brand{font-size:20px;padding:8px 14px}.header-actions{gap:6px}.header-actions .btn{padding-left:12px;padding-right:12px}}
+.engine{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 18px}
+.engine legend{font-weight:600;margin-bottom:6px}
+.engine label{cursor:pointer}
+.engine input:disabled+*,.engine label.off{opacity:.5;cursor:not-allowed}

@@ -13,6 +13,8 @@
     PROVIDER_ERROR: { msg: 'The analysis service had a problem. Your text is still here.', action: 'retry' },
     PROVIDER_TIMEOUT: { msg: 'The analysis is taking too long. Please try again.', action: 'retry' },
     INVALID_AI_OUTPUT: { msg: 'We could not produce a reliable analysis for this request. Try again or shorten the request.', action: 'retry' },
+    INVALID_ENGINE: { msg: 'Choose Rules Preview or AI Analysis.', action: 'edit' },
+    AI_UNAVAILABLE: { msg: 'AI Analysis is not set up on this server. Your text is still here. Choose Rules Preview.', action: 'edit' },
     INTERNAL_ERROR: { msg: 'Something went wrong on our side. Please try again. Your text is still here.', action: 'retry' },
     OFFLINE: { msg: 'You appear to be offline. Check your connection and try again.', action: 'retry' },
     UNREACHABLE: { msg: 'We could not reach the analysis service. Try again in a moment.', action: 'retry' }
@@ -73,13 +75,22 @@
 
   // ---------- AI status (from /api/health) ----------
   S.ai = false; S.model = null;
+  function setEngine(v) {
+    S.engine = v; S.ai = v === 'ai';
+    $('analyseBtn').textContent = S.ai ? 'Analyse with AI' : 'Analyse with rules';
+    $('aiBadge').textContent = S.ai ? 'Uses the configured AI model and checks its quotes.' : 'Fast fixed rules. No AI call.';
+    $('aiBadge').className = 'ai-pill ' + (S.ai ? 'ai-on' : 'ai-off');
+  }
   function setAiBadge(h) {
     var b = $('aiBadge');
     if (!h) { b.textContent = 'Analysis service unavailable'; b.className = 'ai-pill ai-off'; return; }
-    S.ai = !!h.ai; S.model = h.model || null;
-    $('analyseBtn').textContent = S.ai ? 'Analyse with AI' : 'Analyse request';
-    if (S.ai) { b.textContent = 'AI analysis on \u00B7 ' + S.model; b.className = 'ai-pill ai-on'; }
-    else { b.textContent = 'Rules preview \u00B7 AI off'; b.className = 'ai-pill ai-off'; }
+    var ai = document.querySelector('[name=engine][value=ai]');
+    ai.disabled = !h.ai; ai.parentNode.classList.toggle('off', !h.ai);
+    if (!h.ai) ai.parentNode.title = 'Not set up on this server';
+    var v = h.ai ? 'ai' : 'rules';
+    if (S.engine) v = S.engine === 'ai' && !h.ai ? 'rules' : S.engine;
+    document.querySelector('[name=engine][value=' + v + ']').checked = true;
+    setEngine(v);
   }
   function setProgressText(t) { $('progressText').textContent = t; }
 
@@ -93,14 +104,14 @@
     S.analysing = true; setErr(''); refresh();
     buddy('think', 'Reading every sentence. This takes a moment.');
     $('emptyState').classList.add('hidden'); $('errorState').classList.add('hidden');
-    showProgress(true); setProgressText(S.ai ? 'Analysing with AI. This can take up to 30 seconds.' : 'Analysing your request\u2026');
+    showProgress(true); setProgressText(S.ai ? 'Analysing with AI. This can take up to a minute.' : 'Analysing your request\u2026');
     S.controller = new AbortController();
-    var t10 = setTimeout(function () { setProgressText('Still working. This can take up to 30 seconds.'); }, 10000);
+    var t10 = setTimeout(function () { setProgressText('Still working.'); }, 10000);
     var t30 = setTimeout(function () { setProgressText('This is taking longer than usual. You can cancel and try again.'); }, 30000);
 
     fetch('/api/analyze', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestText: text }), signal: S.controller.signal
+      body: JSON.stringify({ requestText: text, engine: S.engine }), signal: S.controller.signal
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (data) {
         if (!r.ok) {
@@ -112,7 +123,7 @@
       });
     }).then(function (data) {
       data.requirements.forEach(function (x) { x.originalStatus = x.status; });
-      S.result = data; S.edited = false; S.typed = {}; S.lastText = text;
+      S.result = data; S.at = new Date(); S.edited = false; S.typed = {}; S.lastText = text;
       S.brief = JSON.parse(JSON.stringify(data.brief));
       S.checklist = data.checklist.map(function (c) { return Object.assign({}, c); });
       S.questions = data.questions.map(function (q) { return Object.assign({}, q); });
@@ -352,6 +363,67 @@
     $('n-ques').textContent = S.questions.length;
   }
 
+  // ---------- PDF export (uses the edited state, not the first API reply) ----------
+  var pdfLib = null;
+  function loadPdfLib() {
+    if (!pdfLib) pdfLib = Promise.all([
+      new Promise(function (ok, no) { var s = el('script', { src: '/vendor/jspdf.umd.min.js' }); s.onload = ok; s.onerror = no; document.head.appendChild(s); }),
+      fetch('/vendor/DejaVuSans.ttf').then(function (r) { if (!r.ok) throw new Error('font'); return r.blob(); }).then(function (b) {
+        return new Promise(function (ok) { var f = new FileReader(); f.onload = function () { ok(f.result.split(',')[1]); }; f.readAsDataURL(b); });
+      })
+    ]).catch(function (e) { pdfLib = null; throw e; });
+    return pdfLib;
+  }
+  function buildPdf(font) {
+    var d = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), y = 20, r = S.result, b = S.brief;
+    d.addFileToVFS('f.ttf', font); d.addFont('f.ttf', 'f', 'normal'); d.setFont('f');
+    function text(t, size, indent) {
+      d.setFontSize(size || 10);
+      d.splitTextToSize(String(t), 174 - (indent || 0)).forEach(function (line) {
+        if (y > 278) { d.addPage(); y = 20; }
+        d.text(line, 18 + (indent || 0), y); y += (size || 10) * 0.5;
+      });
+      y += 1;
+    }
+    function head(t) { if (y > 258) { d.addPage(); y = 20; } y += 4; text(t, 13); d.setDrawColor(170); d.line(18, y - 3, 192, y - 3); y += 3; }
+    function list(items) { if (!items.length) text('None.'); items.forEach(function (i) { text('• ' + i, 10, 2); }); }
+    function of(s) { return r.requirements.filter(function (x) { return x.status === s; }); }
+    var ai = r.engine.indexOf('ai:') === 0;
+    text('BriefReady: Project brief report', 18);
+    text('Analysed: ' + S.at.toLocaleString());
+    text('Engine: ' + (ai ? 'AI Analysis (' + r.engine.slice(3) + ')' : 'Rules Preview (no AI)'));
+    head('Original client request'); text(r.original);
+    head('Executive summary');
+    text('Objective: ' + b.objective + '. Deadline: ' + b.deadline + '. Confirmed: ' + of('Confirmed').length + ', unclear: ' + of('Unclear').length + ', missing: ' + (of('Missing').length + r.missingDecisions.length) + '.');
+    ['Confirmed', 'Unclear', 'Missing'].forEach(function (s) {
+      head(s + ' requirements');
+      var items = of(s).map(function (x) {
+        return x.text + (x.status !== x.originalStatus ? ' (changed by you from ' + x.originalStatus + ')' : '') +
+          (x.evidence ? '\nClient quote' + (x.evidenceVerified ? '' : ' (not matched)') + ': “' + x.evidence + '”' : '') +
+          (x.uncertainty && x.status !== 'Confirmed' ? '\nNote: ' + x.uncertainty : '');
+      });
+      if (s === 'Missing') r.missingDecisions.forEach(function (m) { items.push(m.topic + ' [' + m.priority + ']: ' + m.whyItMatters); });
+      list(items);
+    });
+    head('Project brief'); text(briefText());
+    head('Task checklist'); list(S.checklist.map(function (c) { return (c.done ? '[x] ' : '[ ] ') + c.item; }));
+    head('Client questions');
+    var order = { high: 0, medium: 1, low: 2 };
+    list(S.questions.slice().sort(function (p, q) { return order[p.priority] - order[q.priority]; }).map(function (q) { return '[' + q.priority + '] ' + q.question; }));
+    head('Warnings'); list((r.warnings || []).concat('Draft. Check every item against the original request.'));
+    var n = d.getNumberOfPages();
+    for (var i = 1; i <= n; i++) { d.setPage(i); d.setFontSize(8); d.text('BriefReady · Page ' + i + ' of ' + n, 192, 290, { align: 'right' }); }
+    return d;
+  }
+  function downloadPdf() {
+    if (!S.result) return;
+    var btn = $('pdfBtn'); btn.disabled = true; btn.textContent = 'Preparing PDF…';
+    loadPdfLib().then(function (a) {
+      buildPdf(a[1]).save('BriefReady-report.pdf'); toast('PDF downloaded');
+    }).catch(function () { toast('Could not create the PDF. Try again.'); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Download PDF'; });
+  }
+
   // ---------- Copy (App Flow section 9.2 and 9.3) ----------
   function briefText() {
     var b = S.brief;
@@ -453,6 +525,8 @@
   });
   $('reminder').addEventListener('close', function () { pendingCopy = null; });
 
+  document.querySelectorAll('[name=engine]').forEach(function (i) { i.addEventListener('change', function () { setEngine(i.value); }); });
+  $('pdfBtn').addEventListener('click', downloadPdf);
   refresh();
   fetch('/api/health').then(function (r) { return r.json(); }).then(setAiBadge).catch(function () { setAiBadge(null); });
   buddy('idle', 'Paste a request and I will read it with you.');
